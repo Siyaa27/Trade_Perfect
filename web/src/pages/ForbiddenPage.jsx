@@ -1,0 +1,2 @@
+import React from 'react';import {Result,Button} from 'antd';import {useNavigate} from 'react-router-dom';import {HOME_ROUTE} from '@tradeperfect/shared';import {useAuth} from '../auth/AuthContext';
+export default function ForbiddenPage(){const n=useNavigate();const {user}=useAuth();return <Result status="403" title="403" subTitle="Your role does not have access to this page." extra={<Button type="primary" onClick={()=>n(user?(HOME_ROUTE[user.role]||'/'):'/login')}>Go to my home page</Button>}/>;}

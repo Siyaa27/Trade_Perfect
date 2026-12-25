@@ -1,0 +1,13 @@
+import {api,useMocks} from './client';import {mock,sleep,clone} from './mockData';
+let queueItems=[];
+export const queueApi={
+ async list(params={}){if(useMocks()){await sleep();return {items:queueItems.filter(q=>(!params.status||q.status===params.status)&&(!params.priority||q.priority===params.priority)),page:params.page||1,limit:params.limit||50,total:queueItems.length};}return (await api.get('/queue',{params})).data;},
+ async stats(){if(useMocks()){await sleep();return {...clone(mock.queueStats),total:queueItems.length,byStatus:Object.fromEntries(['OPEN','IN_PROGRESS','RESOLVED','REJECTED'].map(s=>[s,queueItems.filter(q=>q.status===s).length]))};}return (await api.get('/queue/stats')).data;},
+ async exportCsv(params={}){if(useMocks()){const r=await this.list(params);return new Blob([['Queue ID,Trade ID,Symbol,Counterparty,Settlement Date,Risk Score,Risk Status,Priority,Queue Status,Assignee,Likely Reason,Suggested Action',...r.items.map(q=>[q.queueId,q.tradeId,q.symbol,q.counterparty,q.settlementDate,q.finalScore,q.riskStatus,q.priority,q.status,q.assigneeName,q.likelyReason,q.suggestedAction].join(','))].join('\n')],{type:'text/csv'});}return (await api.get('/queue/export.csv',{params,responseType:'blob'})).data;},
+ async get(queueId){if(useMocks()){await sleep();const item=queueItems.find(q=>q.queueId===queueId);if(!item)throw {status:404,message:'Queue item not found.'};return {item,trade:item};}return (await api.get(`/queue/${queueId}`)).data;},
+ async assign(queueIds,assigneeId){if(useMocks()){await sleep();queueItems=queueItems.map(q=>queueIds.includes(q.queueId)?{...q,assigneeId,assigneeName:assigneeId,status:'IN_PROGRESS'}:q);return {updated:queueIds.length,items:queueItems.filter(q=>queueIds.includes(q.queueId))};}return (await api.post('/queue/assign',{queueIds,assigneeId})).data;},
+ async resubmit(queueIds,note=''){if(useMocks()){await sleep();queueItems=queueItems.map(q=>queueIds.includes(q.queueId)?{...q,status:'RESOLVED',resolution:{type:'RESUBMITTED',note}}:q);return {updated:queueIds.length,items:queueItems.filter(q=>queueIds.includes(q.queueId))};}if(queueIds.length===1){const id=queueIds[0];return (await api.post(`/queue/${id}/resubmit`,{note})).data;}return (await api.post('/queue/resubmit',{queueIds,note})).data;},
+ async reject(queueId,reason){if(useMocks()){await sleep();queueItems=queueItems.map(q=>q.queueId===queueId?{...q,status:'REJECTED',resolution:{type:'REJECTED',note:reason}}:q);return {updated:1,items:queueItems.filter(q=>q.queueId===queueId)};}return (await api.post(`/queue/${queueId}/reject`,{reason})).data;},
+ async workload(){return (await api.get('/queue/workload')).data;},
+ addMockItem(item){queueItems=[item,...queueItems];}
+};
